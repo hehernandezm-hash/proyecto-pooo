@@ -4,7 +4,7 @@ import java.io.IOException;
 
 //Menu de opciones
 public class Main{
-    static void main(String[] args){
+    public static void main(String[] args){
         DatosRestaurante datos;
         try {
             datos = Archivos.cargar();
@@ -19,6 +19,7 @@ public class Main{
         int control1 = -1; //Controlador del primer bucle
 
         Producto[] ListaProductos = datos.getProductos();
+        Buscador buscador = new Buscador();
         LocalRestaurante local = datos.getLocal();
         Cliente[] ListaClientes = datos.getClientes();
         Pedido[] ListaPedidos = datos.getPedidos();
@@ -50,6 +51,7 @@ public class Main{
                     System.out.println("4. Cobrar Caja");
                     System.out.println("5. Resumen del dia");
                     System.out.println("6. Ver facturas");
+                    System.out.println("7. Buscar producto por nombre o categoría");
                     System.out.println("0. Salir");
                     control2 = scn.nextInt();
                     scn.nextLine();
@@ -295,6 +297,32 @@ public class Main{
                             }
                             for (Factura f : ListaFacturas)
                                 f.MostrarFactura();
+                            break;
+                        }
+                        // Búsqueda opcional por nombre o categoría.
+                        case 7: {
+                            if (ListaProductos.length == 0) {
+                                System.out.println("No hay productos registrados para buscar.\n");
+                                break;
+                            }
+
+                            System.out.print("Escribe un nombre o una categoría: ");
+                            String consulta = scn.nextLine();
+                            if (consulta.isBlank()) {
+                                System.out.println("La búsqueda no puede estar vacía.\n");
+                                break;
+                            }
+
+                            Producto[] resultados = buscador.buscar(ListaProductos, consulta);
+                            if (resultados.length == 0) {
+                                System.out.println("No se encontraron coincidencias.\n");
+                            } else {
+                                System.out.println("|Resultados de búsqueda|");
+                                for (Producto producto : resultados) {
+                                    System.out.println("Categoría: " + producto.getCategoria());
+                                    System.out.println(producto);
+                                }
+                            }
                             break;
                         }
                         default:
