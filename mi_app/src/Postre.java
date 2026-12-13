@@ -1,6 +1,9 @@
 package src;
 
-public class Postre extends Producto {
+import java.io.Serializable;
+
+public class Postre extends Producto implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     public Postre(String nombre, int precio, int cantidad) {
         super(nombre, precio, cantidad);

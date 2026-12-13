@@ -1,7 +1,10 @@
 package src;
+
+import java.io.Serializable;
  
 // Esta clase registra los cobros del dia y acumula todo los pagos hasta el cierre
-public class Caja {
+public class Caja implements Serializable {
+    private static final long serialVersionUID = 1L;
  
   //Atributos
   private double ventasDeldia ;

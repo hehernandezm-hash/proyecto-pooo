@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
 
-public class Ventas {
+public class Ventas implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
 
     // nombre del producto -> cantidad vendida
     private HashMap<String, Integer> conteo = new HashMap<>();

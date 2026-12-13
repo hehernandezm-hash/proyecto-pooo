@@ -6,6 +6,9 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
@@ -33,10 +36,12 @@ public class InterfazRestaurante extends JFrame {
     private static final Color NARANJA = new Color(221, 143, 57);
     private static final Color ROJO = new Color(179, 75, 62);
 
-    private final LocalRestaurante local = new LocalRestaurante(2, 5);
-    private final Caja caja = new Caja();
-    private final Ventas ventas = new Ventas();
+    private final LocalRestaurante local;
+    private final Caja caja;
+    private Ventas ventas;
+    private final Buscador buscador = new Buscador();
     private final List<Producto> productos = new ArrayList<>();
+    private final List<Producto> productosVisibles = new ArrayList<>();
     private final List<Cliente> clientes = new ArrayList<>();
     private final List<Pedido> pedidos = new ArrayList<>();
     private final List<Factura> facturas = new ArrayList<>();
@@ -46,6 +51,7 @@ public class InterfazRestaurante extends JFrame {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private JTable tablaProductos;
+    private JTextField busquedaProducto;
     private JTextField nombreProducto;
     private JTextField precioProducto;
     private JTextField cantidadProducto;
@@ -64,9 +70,25 @@ public class InterfazRestaurante extends JFrame {
     private JTextArea reporte;
     private JLabel etiquetaEstado;
 
-    public InterfazRestaurante() {
+    public InterfazRestaurante() throws IOException, ClassNotFoundException {
+        DatosRestaurante datos = Archivos.cargar();
+        this.local = datos.getLocal() == null ? new LocalRestaurante(2, 5) : datos.getLocal();
+        this.caja = datos.getCaja() == null ? new Caja() : datos.getCaja();
+        this.ventas = datos.getVentas();
+        if (datos.getProductos() != null) java.util.Collections.addAll(productos, datos.getProductos());
+        if (datos.getClientes() != null) java.util.Collections.addAll(clientes, datos.getClientes());
+        if (datos.getPedidos() != null) java.util.Collections.addAll(pedidos, datos.getPedidos());
+        if (datos.getFacturas() != null) java.util.Collections.addAll(facturas, datos.getFacturas());
+        this.clienteActual = datos.getClienteActual();
+        this.pedidoActual = datos.getPedidoActual();
+
         setTitle("Ricos BBQ | Administración del restaurante");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) {
+                if (guardarEstado()) dispose();
+            }
+        });
         setMinimumSize(new Dimension(1000, 680));
         setSize(1180, 760);
         setLocationRelativeTo(null);
@@ -141,7 +163,22 @@ public class InterfazRestaurante extends JFrame {
         tablaProductos.setFont(new Font("SansSerif", Font.PLAIN, 13));
         tablaProductos.getTableHeader().setFont(new Font("SansSerif", Font.BOLD, 13));
         JPanel listado = tarjeta(new BorderLayout(8, 8));
-        listado.add(etiquetaCampo("Productos registrados"), BorderLayout.NORTH);
+        JPanel cabeceraListado = new JPanel(new BorderLayout(8, 8));
+        cabeceraListado.setOpaque(false);
+        cabeceraListado.add(etiquetaCampo("Productos registrados"), BorderLayout.NORTH);
+        JPanel busqueda = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        busqueda.setOpaque(false);
+        busquedaProducto = new JTextField(14);
+        JButton buscar = boton("Buscar", VERDE);
+        buscar.addActionListener(e -> refrescarProductos());
+        JButton verTodos = boton("Ver todos", NARANJA);
+        verTodos.addActionListener(e -> { busquedaProducto.setText(""); refrescarProductos(); });
+        busqueda.add(new JLabel("Nombre/categoría"));
+        busqueda.add(busquedaProducto);
+        busqueda.add(buscar);
+        busqueda.add(verTodos);
+        cabeceraListado.add(busqueda, BorderLayout.SOUTH);
+        listado.add(cabeceraListado, BorderLayout.NORTH);
         listado.add(new JScrollPane(tablaProductos), BorderLayout.CENTER);
         root.add(formulario, BorderLayout.WEST);
         root.add(listado, BorderLayout.CENTER);
@@ -170,6 +207,7 @@ public class InterfazRestaurante extends JFrame {
             refrescarProductos();
             refrescarSelectorProductos();
             actualizarEstado("Producto agregado: " + nombre);
+            guardarEstado();
         } catch (NumberFormatException ex) {
             aviso("El precio y las existencias deben ser números enteros.");
         } catch (IllegalArgumentException ex) {
@@ -180,7 +218,7 @@ public class InterfazRestaurante extends JFrame {
     private void editarProducto() {
         int fila = tablaProductos.getSelectedRow();
         if (fila < 0) { aviso("Selecciona un producto de la tabla."); return; }
-        Producto producto = productos.get(tablaProductos.convertRowIndexToModel(fila));
+        Producto producto = productosVisibles.get(tablaProductos.convertRowIndexToModel(fila));
         JTextField precio = new JTextField(String.valueOf(producto.getPrecio()));
         JTextField stock = new JTextField(String.valueOf(producto.getCantidad()));
         Object[] campos = {"Precio nuevo", precio, "Existencias nuevas", stock};
@@ -194,25 +232,35 @@ public class InterfazRestaurante extends JFrame {
             refrescarProductos();
             refrescarSelectorProductos();
             actualizarEstado("Producto actualizado: " + producto.getNombre());
+            guardarEstado();
         } catch (NumberFormatException ex) { aviso("Precio y existencias deben ser números enteros."); }
     }
 
     private void eliminarProducto() {
         int fila = tablaProductos.getSelectedRow();
         if (fila < 0) { aviso("Selecciona un producto de la tabla."); return; }
-        Producto elegido = productos.get(tablaProductos.convertRowIndexToModel(fila));
+        Producto elegido = productosVisibles.get(tablaProductos.convertRowIndexToModel(fila));
         if (JOptionPane.showConfirmDialog(this, "¿Eliminar " + elegido.getNombre() + " del inventario?", "Confirmar", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
             productos.remove(elegido);
             refrescarProductos();
             refrescarSelectorProductos();
             actualizarEstado("Producto eliminado");
+            guardarEstado();
         }
     }
 
     private void refrescarProductos() {
         if (modeloProductos == null) return;
         modeloProductos.setRowCount(0);
-        for (Producto p : productos) modeloProductos.addRow(new Object[]{p.getNombre(), p.getCategoria(), "$" + p.getPrecio(), p.getCantidad()});
+        productosVisibles.clear();
+        String consulta = busquedaProducto == null ? "" : busquedaProducto.getText().trim();
+        Producto[] resultado = consulta.isEmpty()
+                ? productos.toArray(new Producto[0])
+                : buscador.buscar(productos.toArray(new Producto[0]), consulta);
+        for (Producto p : resultado) {
+            productosVisibles.add(p);
+            modeloProductos.addRow(new Object[]{p.getNombre(), p.getCategoria(), "$" + p.getPrecio(), p.getCantidad()});
+        }
     }
 
     private JPanel crearPanelMesas() {
@@ -278,6 +326,7 @@ public class InterfazRestaurante extends JFrame {
         if (!ok) aviso("No se pudo cambiar el estado de esa mesa.");
         else actualizarEstado("Mesa " + mesa.getNumero() + ": " + estadoMesa(mesa));
         refrescarMesas();
+        guardarEstado();
     }
 
     private JPanel crearPanelPedidos() {
@@ -349,6 +398,7 @@ public class InterfazRestaurante extends JFrame {
         refrescarMesas();
         actualizarDetallePedido();
         actualizarEstado("Pedido iniciado para " + nombre + " · mesa " + numeroMesa);
+        guardarEstado();
     }
 
     private void agregarAlPedido() {
@@ -360,6 +410,7 @@ public class InterfazRestaurante extends JFrame {
         int cantidad = (Integer) cantidadPedido.getValue();
         if (!pedidoActual.agregarDesdeMenu(menu, indice + 1, cantidad)) { aviso("No hay existencias suficientes para esa cantidad."); return; }
         refrescarProductos(); refrescarSelectorProductos(); actualizarDetallePedido();
+        guardarEstado();
     }
 
     private void finalizarPedido() {
@@ -371,6 +422,7 @@ public class InterfazRestaurante extends JFrame {
         actualizarEstado("Pedido confirmado · " + clienteActual.getNombre());
         pedidoActual = null; clienteActual = null;
         actualizarDetallePedido(); refrescarPedidosPendientes(); refrescarMesas();
+        guardarEstado();
     }
 
     private void cancelarPedido() {
@@ -383,6 +435,7 @@ public class InterfazRestaurante extends JFrame {
         pedidoActual = null; clienteActual = null;
         refrescarProductos(); refrescarSelectorProductos(); refrescarMesas(); actualizarDetallePedido();
         actualizarEstado("Pedido cancelado; inventario y mesa restaurados");
+        guardarEstado();
     }
 
     private void actualizarDetallePedido() {
@@ -432,6 +485,7 @@ public class InterfazRestaurante extends JFrame {
         actualizarEstado("Pago registrado · $" + String.format("%.0f", total));
         refrescarPedidosPendientes(); refrescarMesas();
         if (reporte != null) actualizarReporteCaja();
+        guardarEstado();
         JOptionPane.showMessageDialog(this, "Pago registrado correctamente.\nTotal cobrado: $" + String.format("%.0f", total), "Cobro exitoso", JOptionPane.INFORMATION_MESSAGE);
     }
 
@@ -534,6 +588,21 @@ public class InterfazRestaurante extends JFrame {
     private int mesaNumeroFila(int numero) { return (numero - 1) / local.getColumnas() + 1; }
     private int mesaNumeroColumna(int numero) { return (numero - 1) % local.getColumnas() + 1; }
 
+    private boolean guardarEstado() {
+        try {
+            Archivos.guardar(new DatosRestaurante(
+                    productos.toArray(new Producto[0]),
+                    clientes.toArray(new Cliente[0]),
+                    pedidos.toArray(new Pedido[0]),
+                    facturas.toArray(new Factura[0]),
+                    local, caja, ventas, clienteActual, pedidoActual));
+            return true;
+        } catch (IOException e) {
+            aviso("No se pudieron guardar los datos: " + e.getMessage());
+            return false;
+        }
+    }
+
     private JPanel panelBase(java.awt.LayoutManager layout) {
         JPanel p = new JPanel(layout);
         p.setBackground(FONDO);
@@ -577,6 +646,13 @@ public class InterfazRestaurante extends JFrame {
     private void aviso(String texto) { JOptionPane.showMessageDialog(this, texto, "Ricos BBQ", JOptionPane.INFORMATION_MESSAGE); }
 
     public static void main(String[] args) {
-        javax.swing.SwingUtilities.invokeLater(() -> new InterfazRestaurante().setVisible(true));
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            try {
+                new InterfazRestaurante().setVisible(true);
+            } catch (IOException | ClassNotFoundException e) {
+                JOptionPane.showMessageDialog(null, "No se pudieron cargar los datos: " + e.getMessage(),
+                        "Error de inicio", JOptionPane.ERROR_MESSAGE);
+            }
+        });
     }
 }
