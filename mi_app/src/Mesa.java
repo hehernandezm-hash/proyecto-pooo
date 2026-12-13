@@ -34,14 +34,13 @@ public class Mesa {
         }
         return "L";
     }
-    public boolean ocupar(){
+    public void ocupar() throws MesaOcupadaException {
         if (ocupada){
-            System.out.println("La mesa seleccionada esta ocupada, elegir otra");
-            return false;}
-        
+            throw new MesaOcupadaException("La mesa ya esta ocupada");
+        }
         ocupada = true;
-        reservada =false ; 
-        return true;}
+        reservada = false;
+    }
     
     public void desocupar(){
         ocupada = false;
