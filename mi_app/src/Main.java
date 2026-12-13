@@ -5,6 +5,19 @@ import java.io.IOException;
 //Menu de opciones
 public class Main{
     public static void main(String[] args){
+        if (args.length == 0 || !"--consola".equals(args[0])) {
+            java.awt.EventQueue.invokeLater(() -> {
+                try {
+                    new InterfazRestaurante().setVisible(true);
+                } catch (IOException | ClassNotFoundException e) {
+                    javax.swing.JOptionPane.showMessageDialog(null,
+                            "No se pudieron cargar los datos: " + e.getMessage(),
+                            "Error de inicio", javax.swing.JOptionPane.ERROR_MESSAGE);
+                }
+            });
+            return;
+        }
+
         DatosRestaurante datos;
         try {
             datos = Archivos.cargar();
@@ -25,6 +38,9 @@ public class Main{
         Pedido[] ListaPedidos = datos.getPedidos();
         Factura[] ListaFacturas = datos.getFacturas();
         Caja caja = datos.getCaja();
+        Ventas ventas = datos.getVentas();
+        Cliente clienteActualGuardado = datos.getClienteActual();
+        Pedido pedidoActualGuardado = datos.getPedidoActual();
 
         while (control1 != 0){
 
@@ -52,6 +68,7 @@ public class Main{
                     System.out.println("5. Resumen del dia");
                     System.out.println("6. Ver facturas");
                     System.out.println("7. Buscar producto por nombre o categoría");
+                    System.out.println("8. Productos más vendidos");
                     System.out.println("0. Salir");
                     control2 = scn.nextInt();
                     scn.nextLine();
@@ -273,6 +290,9 @@ public class Main{
 
                             //Crea la factura
                             ListaFacturas = agregar(ListaFacturas, new Factura(ListaPedidos[numeroPedido], metodo, caja.getPedidosAtendidos(),total));
+                            for (Producto productoVendido : ListaPedidos[numeroPedido].getItems()) {
+                                ventas.registrar(productoVendido.getNombre(), productoVendido.getCantidad());
+                            }
 
                             //Desocupa la mesa
                             ListaPedidos[numeroPedido].getCliente().getMesa().desocupar();
@@ -325,6 +345,11 @@ public class Main{
                             }
                             break;
                         }
+                        case 8: {
+                            System.out.println("|Productos más vendidos|");
+                            ventas.mostrar();
+                            break;
+                        }
                         default:
                             System.out.println("Opcion invalida \n");
                             break;
@@ -373,7 +398,12 @@ public class Main{
 
                         //Verificacion si la mesa seleccionada se encuentra disponible
                         if (mesaSeleccionada.getEstado().equals("L")){
-                            mesaSeleccionada.ocupar();
+                            try {
+                                mesaSeleccionada.ocupar();
+                            } catch (MesaOcupadaException e) {
+                                System.out.println(e.getMessage());
+                                continue;
+                            }
                             //añadimos el cliente a la lista de clientes
                             ListaClientes = agregar(ListaClientes, new Cliente(nombre, mesaSeleccionada));
                             control4 = 0; // fin bucle
@@ -479,7 +509,8 @@ public class Main{
             try {
                 Archivos.guardar(new DatosRestaurante(
                         ListaProductos, ListaClientes, ListaPedidos,
-                        ListaFacturas, local, caja));
+                        ListaFacturas, local, caja, ventas,
+                        clienteActualGuardado, pedidoActualGuardado));
             } catch (IOException e) {
                 System.out.println("No se pudieron guardar los datos: " + e.getMessage());
             }

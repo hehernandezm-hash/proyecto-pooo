@@ -55,7 +55,12 @@ public class LocalRestaurante implements Serializable {
         if (mesa == null || mesa.getOcupada()) {
             return false;
         }
-        return mesa.ocupar();
+        try {
+            mesa.ocupar();
+            return true;
+        } catch (MesaOcupadaException e) {
+            return false;
+        }
     }
 
     // Libera la mesa. Retorna false si la posición es inválida o la mesa ya estaba libre.

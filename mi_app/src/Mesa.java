@@ -1,4 +1,3 @@
-
 package src;
 
 import java.io.Serializable;
@@ -37,14 +36,13 @@ public class Mesa implements Serializable {
         }
         return "L";
     }
-    public boolean ocupar(){
-        if (ocupada){
-            System.out.println("La mesa seleccionada esta ocupada, elegir otra");
-            return false;}
-        
+    public void ocupar() throws MesaOcupadaException {
+        if (ocupada) {
+            throw new MesaOcupadaException("La mesa ya esta ocupada");
+        }
         ocupada = true;
-        reservada =false ; 
-        return true;}
+        reservada = false;
+    }
     
     public void desocupar(){
         ocupada = false;
@@ -69,7 +67,7 @@ public class Mesa implements Serializable {
 
     
     public String toString(){
-        return "Mesa #: " + numero + "\n" + "Ocupada: " + ocupada  + "\n" + "Reservada: " + this.reservada;
+        return "Mesa #: " + numero + "" + "Ocupada: " + ocupada  + "" + "Reservada: " + this.reservada;
     }
 
 
