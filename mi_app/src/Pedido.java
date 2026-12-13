@@ -93,4 +93,8 @@ public void Mostrar() {
     System.out.println("Total: $" + calcularTotal() + "\n");
 
 }
+  @Override
+    public double getTotal() {
+        return calcularTotal();
+    }
 }
