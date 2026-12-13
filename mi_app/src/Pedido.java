@@ -1,7 +1,7 @@
 package src;
 
 // Atributos
-public class Pedido {
+public class Pedido implements Facturable {
   private Cliente cliente; // Lo estoy relacionando directamente con la clase cliente
   private Producto[] items; //Lista de productos para comprar
   private boolean finalizado; // si el pedido esta finalizado o esta en curso
