@@ -344,7 +344,12 @@ public class Main{
 
                         //Verificacion si la mesa seleccionada se encuentra disponible
                         if (mesaSeleccionada.getEstado().equals("L")){
-                            mesaSeleccionada.ocupar();
+                            try {
+                                mesaSeleccionada.ocupar();
+                            } catch (MesaOcupadaException e) {
+                                System.out.println(e.getMessage());
+                                continue;
+                            }
                             //añadimos el cliente a la lista de clientes
                             ListaClientes = agregar(ListaClientes, new Cliente(nombre, mesaSeleccionada));
                             control4 = 0; // fin bucle
