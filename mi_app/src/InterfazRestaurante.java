@@ -36,15 +36,8 @@ public class InterfazRestaurante extends JFrame {
     private static final Color NARANJA = new Color(221, 143, 57);
     private static final Color ROJO = new Color(179, 75, 62);
 
-    private final LocalRestaurante local;
-    private final Caja caja;
-    private Ventas ventas;
-    private final Buscador buscador = new Buscador();
-    private final List<Producto> productos = new ArrayList<>();
+    private final RestauranteService servicio;
     private final List<Producto> productosVisibles = new ArrayList<>();
-    private final List<Cliente> clientes = new ArrayList<>();
-    private final List<Pedido> pedidos = new ArrayList<>();
-    private final List<Factura> facturas = new ArrayList<>();
 
     private final DefaultTableModel modeloProductos = new DefaultTableModel(
             new Object[]{"Producto", "Categoría", "Precio", "Existencias"}, 0) {
@@ -63,48 +56,22 @@ public class InterfazRestaurante extends JFrame {
     private JSpinner cantidadPedido;
     private JTextArea detallePedido;
     private JTextArea pedidosPendientes;
-    private Pedido pedidoActual;
-    private Cliente clienteActual;
     private JComboBox<String> selectorCobro;
     private JComboBox<String> metodoPago;
     private JTextArea reporte;
     private JLabel etiquetaEstado;
 
     public InterfazRestaurante() throws IOException, ClassNotFoundException {
-        DatosRestaurante datos = Archivos.cargar();
-        this.local = datos.getLocal() == null ? new LocalRestaurante(2, 5) : datos.getLocal();
-        this.caja = datos.getCaja() == null ? new Caja() : datos.getCaja();
-        this.ventas = datos.getVentas();
-        if (datos.getProductos() != null) java.util.Collections.addAll(productos, datos.getProductos());
-        if (datos.getClientes() != null) java.util.Collections.addAll(clientes, datos.getClientes());
-        if (datos.getPedidos() != null) java.util.Collections.addAll(pedidos, datos.getPedidos());
-        if (datos.getFacturas() != null) java.util.Collections.addAll(facturas, datos.getFacturas());
-        this.clienteActual = datos.getClienteActual();
-        this.pedidoActual = datos.getPedidoActual();
-
+        servicio = new RestauranteService();
         setTitle("Ricos BBQ | Administración del restaurante");
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
-        addWindowListener(new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent e) {
-                if (guardarEstado()) dispose();
-            }
-        });
-        setMinimumSize(new Dimension(1000, 680));
-        setSize(1180, 760);
-        setLocationRelativeTo(null);
-        getContentPane().setBackground(FONDO);
-        setLayout(new BorderLayout(0, 0));
-        add(crearEncabezado(), BorderLayout.NORTH);
-
-        JTabbedPane pestañas = new JTabbedPane();
-        pestañas.setFont(new Font("SansSerif", Font.BOLD, 14));
-        pestañas.setBackground(FONDO);
-        pestañas.addTab("  Inventario  ", crearPanelInventario());
-        pestañas.addTab("  Mesas  ", crearPanelMesas());
-        pestañas.addTab("  Pedidos  ", crearPanelPedidos());
-        pestañas.addTab("  Caja  ", crearPanelCaja());
-        pestañas.addTab("  Reportes  ", crearPanelReportes());
-        pestañas.setBorder(BorderFactory.createEmptyBorder(12, 18, 16, 18));
+        addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { if (guardarEstado()) dispose(); }});
+        setMinimumSize(new Dimension(1000, 680)); setSize(1180, 760); setLocationRelativeTo(null);
+        getContentPane().setBackground(FONDO); setLayout(new BorderLayout(0, 0)); add(crearEncabezado(), BorderLayout.NORTH);
+        JTabbedPane pestañas = new JTabbedPane(); pestañas.setFont(new Font("SansSerif", Font.BOLD, 14)); pestañas.setBackground(FONDO);
+        pestañas.addTab("  Inventario  ", crearPanelInventario()); pestañas.addTab("  Mesas  ", crearPanelMesas());
+        pestañas.addTab("  Pedidos  ", crearPanelPedidos()); pestañas.addTab("  Caja  ", crearPanelCaja());
+        pestañas.addTab("  Reportes  ", crearPanelReportes()); pestañas.setBorder(BorderFactory.createEmptyBorder(12, 18, 16, 18));
         add(pestañas, BorderLayout.CENTER);
     }
 
@@ -188,76 +155,40 @@ public class InterfazRestaurante extends JFrame {
 
     private void agregarProducto() {
         try {
-            String nombre = nombreProducto.getText().trim();
-            int precio = Integer.parseInt(precioProducto.getText().trim());
-            int cantidad = Integer.parseInt(cantidadProducto.getText().trim());
-            if (nombre.isEmpty() || precio <= 0 || cantidad < 0) {
-                throw new IllegalArgumentException("Escribe un nombre, un precio positivo y existencias desde cero.");
-            }
-            String categoria = (String) categoriaProducto.getSelectedItem();
-            Producto nuevo;
-            switch (categoria) {
-                case "Bebida": nuevo = new Bebida(nombre, precio, cantidad, false); break;
-                case "Bebida alcohólica": nuevo = new Bebida(nombre, precio, cantidad, true); break;
-                case "Postre": nuevo = new Postre(nombre, precio, cantidad); break;
-                default: nuevo = new Plato(nombre, precio, cantidad);
-            }
-            productos.add(nuevo);
-            nombreProducto.setText(""); precioProducto.setText(""); cantidadProducto.setText("");
-            refrescarProductos();
-            refrescarSelectorProductos();
-            actualizarEstado("Producto agregado: " + nombre);
-            guardarEstado();
-        } catch (NumberFormatException ex) {
-            aviso("El precio y las existencias deben ser números enteros.");
-        } catch (IllegalArgumentException ex) {
-            aviso(ex.getMessage());
-        }
+            String nombre=nombreProducto.getText().trim();
+            servicio.agregarProducto(nombre,(String)categoriaProducto.getSelectedItem(),Integer.parseInt(precioProducto.getText().trim()),Integer.parseInt(cantidadProducto.getText().trim()));
+            nombreProducto.setText("");precioProducto.setText("");cantidadProducto.setText("");
+            refrescarProductos();refrescarSelectorProductos();actualizarEstado("Producto agregado: "+nombre);guardarEstado();
+        } catch(NumberFormatException ex){aviso("El precio y las existencias deben ser números enteros.");}
+        catch(IllegalArgumentException ex){aviso(ex.getMessage());}
     }
 
     private void editarProducto() {
-        int fila = tablaProductos.getSelectedRow();
-        if (fila < 0) { aviso("Selecciona un producto de la tabla."); return; }
-        Producto producto = productosVisibles.get(tablaProductos.convertRowIndexToModel(fila));
-        JTextField precio = new JTextField(String.valueOf(producto.getPrecio()));
-        JTextField stock = new JTextField(String.valueOf(producto.getCantidad()));
-        Object[] campos = {"Precio nuevo", precio, "Existencias nuevas", stock};
-        if (JOptionPane.showConfirmDialog(this, campos, "Editar " + producto.getNombre(), JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
-        try {
-            int nuevoPrecio = Integer.parseInt(precio.getText().trim());
-            int nuevoStock = Integer.parseInt(stock.getText().trim());
-            if (nuevoPrecio <= 0 || nuevoStock < 0) { aviso("El precio debe ser positivo y las existencias no pueden ser negativas."); return; }
-            producto.setPrecio(nuevoPrecio);
-            producto.setCantidad(nuevoStock);
-            refrescarProductos();
-            refrescarSelectorProductos();
-            actualizarEstado("Producto actualizado: " + producto.getNombre());
-            guardarEstado();
-        } catch (NumberFormatException ex) { aviso("Precio y existencias deben ser números enteros."); }
+        int fila=tablaProductos.getSelectedRow();if(fila<0){aviso("Selecciona un producto de la tabla.");return;}
+        Producto p=productosVisibles.get(tablaProductos.convertRowIndexToModel(fila));
+        JTextField precio=new JTextField(String.valueOf(p.getPrecio())),stock=new JTextField(String.valueOf(p.getCantidad()));
+        Object[] campos={"Precio nuevo",precio,"Existencias nuevas",stock};
+        if(JOptionPane.showConfirmDialog(this,campos,"Editar "+p.getNombre(),JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
+        try{servicio.editarProducto(p,Integer.parseInt(precio.getText().trim()),Integer.parseInt(stock.getText().trim()));
+            refrescarProductos();refrescarSelectorProductos();actualizarEstado("Producto actualizado: "+p.getNombre());guardarEstado();}
+        catch(NumberFormatException ex){aviso("Precio y existencias deben ser números enteros.");}
+        catch(IllegalArgumentException ex){aviso(ex.getMessage());}
     }
 
     private void eliminarProducto() {
-        int fila = tablaProductos.getSelectedRow();
-        if (fila < 0) { aviso("Selecciona un producto de la tabla."); return; }
-        Producto elegido = productosVisibles.get(tablaProductos.convertRowIndexToModel(fila));
-        if (JOptionPane.showConfirmDialog(this, "¿Eliminar " + elegido.getNombre() + " del inventario?", "Confirmar", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-            productos.remove(elegido);
-            refrescarProductos();
-            refrescarSelectorProductos();
-            actualizarEstado("Producto eliminado");
-            guardarEstado();
+        int fila=tablaProductos.getSelectedRow();if(fila<0){aviso("Selecciona un producto de la tabla.");return;}
+        Producto p=productosVisibles.get(tablaProductos.convertRowIndexToModel(fila));
+        if(JOptionPane.showConfirmDialog(this,"¿Eliminar "+p.getNombre()+" del inventario?","Confirmar",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION){
+            try{servicio.eliminarProducto(p);refrescarProductos();refrescarSelectorProductos();actualizarEstado("Producto eliminado");guardarEstado();}
+            catch(IllegalArgumentException ex){avisoError(ex.getMessage());}
         }
     }
 
     private void refrescarProductos() {
         if (modeloProductos == null) return;
-        modeloProductos.setRowCount(0);
-        productosVisibles.clear();
+        modeloProductos.setRowCount(0); productosVisibles.clear();
         String consulta = busquedaProducto == null ? "" : busquedaProducto.getText().trim();
-        Producto[] resultado = consulta.isEmpty()
-                ? productos.toArray(new Producto[0])
-                : buscador.buscar(productos.toArray(new Producto[0]), consulta);
-        for (Producto p : resultado) {
+        for (Producto p : servicio.buscarProductos(consulta)) {
             productosVisibles.add(p);
             modeloProductos.addRow(new Object[]{p.getNombre(), p.getCategoria(), "$" + p.getPrecio(), p.getCantidad()});
         }
@@ -266,7 +197,7 @@ public class InterfazRestaurante extends JFrame {
     private JPanel crearPanelMesas() {
         JPanel root = panelBase(new BorderLayout(12, 12));
         root.add(titulo("Mesas", "Selecciona una mesa para consultar su estado o cambiarlo."), BorderLayout.NORTH);
-        panelMesas = new JPanel(new GridLayout(local.getFilas(), local.getColumnas(), 12, 12));
+        panelMesas = new JPanel(new GridLayout(servicio.getFilas(), servicio.getColumnas(), 12, 12));
         panelMesas.setOpaque(false);
         panelMesas.setBorder(BorderFactory.createEmptyBorder(10, 30, 20, 30));
         root.add(panelMesas, BorderLayout.CENTER);
@@ -277,10 +208,10 @@ public class InterfazRestaurante extends JFrame {
     private void refrescarMesas() {
         if (panelMesas == null) return;
         panelMesas.removeAll();
-        for (int f = 1; f <= local.getFilas(); f++) {
-            for (int c = 1; c <= local.getColumnas(); c++) {
+        for (int f = 1; f <= servicio.getFilas(); f++) {
+            for (int c = 1; c <= servicio.getColumnas(); c++) {
                 final int fila = f, columna = c;
-                Mesa mesa = local.getMesa(f, c);
+                Mesa mesa = servicio.getMesa(f, c);
                 JButton b = new JButton("Mesa " + mesa.getNumero() + "\n" + estadoMesa(mesa));
                 b.setFont(new Font("SansSerif", Font.BOLD, 16));
                 b.setFocusPainted(false);
@@ -306,27 +237,14 @@ public class InterfazRestaurante extends JFrame {
         return VERDE_CLARO;
     }
 
-    private void cambiarEstadoMesa(int fila, int columna) {
-        Mesa mesa = local.getMesa(fila, columna);
-        String estado = estadoMesa(mesa);
-        Object[] opciones = estado.equals("Libre") ? new Object[]{"Ocupar", "Reservar", "Cancelar"}
-                : estado.equals("Reservada") ? new Object[]{"Liberar reserva", "Ocupar", "Cancelar"}
-                : new Object[]{"Liberar", "Cancelar"};
-        int opcion = JOptionPane.showOptionDialog(this, "Mesa " + mesa.getNumero() + " · " + estado,
-                "Estado de mesa", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opciones, opciones[0]);
-        if (opcion < 0 || opcion >= opciones.length - 1) return;
-        String accion = opciones[opcion].toString();
-        boolean ok;
-        switch (accion) {
-            case "Ocupar": ok = local.ocuparMesa(fila, columna); break;
-            case "Reservar": ok = local.reservarMesa(fila, columna); break;
-            case "Liberar reserva": ok = mesa.cancelarReserva(); break;
-            default: ok = local.liberarMesa(fila, columna);
-        }
-        if (!ok) aviso("No se pudo cambiar el estado de esa mesa.");
-        else actualizarEstado("Mesa " + mesa.getNumero() + ": " + estadoMesa(mesa));
-        refrescarMesas();
-        guardarEstado();
+    private void cambiarEstadoMesa(int fila,int columna) {
+        Mesa mesa=servicio.getMesa(fila,columna);String estado=estadoMesa(mesa);
+        Object[] opciones=estado.equals("Libre")?new Object[]{"Ocupar","Reservar","Cancelar"}:estado.equals("Reservada")?new Object[]{"Liberar reserva","Ocupar","Cancelar"}:new Object[]{"Liberar","Cancelar"};
+        int opcion=JOptionPane.showOptionDialog(this,"Mesa "+mesa.getNumero()+" · "+estado,"Estado de mesa",JOptionPane.DEFAULT_OPTION,JOptionPane.PLAIN_MESSAGE,null,opciones,opciones[0]);
+        if(opcion<0||opcion>=opciones.length-1)return;
+        boolean ok=servicio.cambiarEstadoMesa(fila,columna,opciones[opcion].toString());
+        if(!ok)aviso("No se pudo cambiar el estado de esa mesa.");else actualizarEstado("Mesa "+mesa.getNumero()+": "+estadoMesa(mesa));
+        refrescarMesas();guardarEstado();
     }
 
     private JPanel crearPanelPedidos() {
@@ -384,73 +302,37 @@ public class InterfazRestaurante extends JFrame {
     }
 
     private void iniciarPedido() {
-        if (pedidoActual != null) { aviso("Termina o cancela el pedido actual antes de iniciar otro."); return; }
-        String nombre = nombreCliente.getText().trim();
-        if (nombre.isEmpty()) { aviso("Escribe el nombre del cliente."); return; }
-        if (productos.isEmpty()) { aviso("Primero agrega productos al inventario."); return; }
-        if (mesaCliente.getSelectedItem() == null) { aviso("No hay mesas libres disponibles."); return; }
-        int numeroMesa = Integer.parseInt(mesaCliente.getSelectedItem().toString().replaceAll("\\D+", ""));
-        Mesa mesa = buscarMesa(numeroMesa);
-        if (mesa == null || !local.ocuparMesa(mesaNumeroFila(numeroMesa), mesaNumeroColumna(numeroMesa))) { aviso("Esa mesa ya no está disponible."); refrescarMesas(); return; }
-        clienteActual = new Cliente(nombre, mesa);
-        pedidoActual = new Pedido(clienteActual);
-        nombreCliente.setText("");
-        refrescarMesas();
-        actualizarDetallePedido();
-        actualizarEstado("Pedido iniciado para " + nombre + " · mesa " + numeroMesa);
-        guardarEstado();
+        if(mesaCliente.getSelectedItem()==null){aviso("No hay mesas libres disponibles.");return;}
+        String nombre=nombreCliente.getText().trim();int numero=Integer.parseInt(mesaCliente.getSelectedItem().toString().replaceAll("\\D+",""));
+        try{servicio.iniciarPedido(nombre,numero);nombreCliente.setText("");refrescarMesas();actualizarDetallePedido();
+            actualizarEstado("Pedido iniciado para "+nombre+" · mesa "+numero);guardarEstado();}
+        catch(IllegalArgumentException ex){aviso(ex.getMessage());refrescarMesas();}
     }
 
     private void agregarAlPedido() {
-        if (pedidoActual == null) { aviso("Inicia un pedido antes de agregar productos."); return; }
-        Producto elegido = (Producto) selectorProducto.getSelectedItem();
-        if (elegido == null) { aviso("No hay productos en el inventario."); return; }
-        Producto[] menu = productos.toArray(new Producto[0]);
-        int indice = productos.indexOf(elegido);
-        int cantidad = (Integer) cantidadPedido.getValue();
-        try {
-            pedidoActual.agregarDesdeMenu(menu, indice + 1, cantidad);
-        } catch (PedidoException ex) {
-            avisoError(ex.getMessage());
-            return;
-        }
-        refrescarProductos(); refrescarSelectorProductos(); actualizarDetallePedido();
-        guardarEstado();
+        try{servicio.agregarAlPedido((Producto)selectorProducto.getSelectedItem(),(Integer)cantidadPedido.getValue());
+            refrescarProductos();refrescarSelectorProductos();actualizarDetallePedido();guardarEstado();}
+        catch(IllegalArgumentException ex){avisoError(ex.getMessage());}
     }
 
     private void finalizarPedido() {
-        if (pedidoActual == null) { aviso("No hay un pedido en preparación."); return; }
-        if (pedidoActual.getItems().length == 0) { aviso("Agrega al menos un producto antes de confirmar."); return; }
-        pedidoActual.PedidoFinalizado();
-        pedidos.add(pedidoActual);
-        clientes.add(clienteActual);
-        actualizarEstado("Pedido confirmado · " + clienteActual.getNombre());
-        pedidoActual = null; clienteActual = null;
-        actualizarDetallePedido(); refrescarPedidosPendientes(); refrescarMesas();
-        guardarEstado();
+        try{String nombre=servicio.getClienteActual()==null?"":servicio.getClienteActual().getNombre();servicio.finalizarPedido();
+            actualizarEstado("Pedido confirmado · "+nombre);actualizarDetallePedido();refrescarPedidosPendientes();refrescarMesas();guardarEstado();}
+        catch(IllegalArgumentException ex){aviso(ex.getMessage());}
     }
 
     private void cancelarPedido() {
-        if (pedidoActual == null) { aviso("No hay un pedido en preparación."); return; }
-        for (Producto item : pedidoActual.getItems()) {
-            for (Producto stock : productos) if (stock.getNombre().equals(item.getNombre())) stock.SumarCantidad(item.getCantidad());
-        }
-        Mesa mesa = clienteActual.getMesa();
-        local.liberarMesa(mesaNumeroFila(mesa.getNumero()), mesaNumeroColumna(mesa.getNumero()));
-        pedidoActual = null; clienteActual = null;
-        refrescarProductos(); refrescarSelectorProductos(); refrescarMesas(); actualizarDetallePedido();
-        actualizarEstado("Pedido cancelado; inventario y mesa restaurados");
-        guardarEstado();
+        try{servicio.cancelarPedido();refrescarProductos();refrescarSelectorProductos();refrescarMesas();actualizarDetallePedido();
+            actualizarEstado("Pedido cancelado; inventario y mesa restaurados");guardarEstado();}
+        catch(IllegalArgumentException ex){aviso(ex.getMessage());}
     }
 
     private void actualizarDetallePedido() {
-        if (detallePedido == null) return;
-        if (pedidoActual == null) { detallePedido.setText("Inicia un pedido para comenzar.\n"); return; }
-        StringBuilder sb = new StringBuilder("Cliente: ").append(clienteActual.getNombre())
-                .append("\nMesa: ").append(clienteActual.getMesa().getNumero()).append("\n\n");
-        for (Producto p : pedidoActual.getItems()) sb.append(p.getNombre()).append("  ·  ").append(p.getCantidad()).append(" x $").append(p.getPrecio()).append("\n");
-        sb.append("\nTotal: $").append(pedidoActual.calcularTotal());
-        detallePedido.setText(sb.toString());
+        if(detallePedido==null)return;Pedido pedido=servicio.getPedidoActual();
+        if(pedido==null){detallePedido.setText("Inicia un pedido para comenzar.\n");return;}
+        Cliente cliente=servicio.getClienteActual();StringBuilder sb=new StringBuilder("Cliente: ").append(cliente.getNombre()).append("\nMesa: ").append(cliente.getMesa().getNumero()).append("\n\n");
+        for(Producto p:pedido.getItems())sb.append(p.getNombre()).append("  ·  ").append(p.getCantidad()).append(" x $").append(p.getPrecio()).append("\n");
+        sb.append("\nTotal: $").append(pedido.calcularTotal());detallePedido.setText(sb.toString());
     }
 
     private JPanel crearPanelCaja() {
@@ -475,23 +357,11 @@ public class InterfazRestaurante extends JFrame {
     }
 
     private void cobrarPedido() {
-        int indice = selectorCobro.getSelectedIndex();
-        if (indice < 0 || indice >= pedidos.size()) { aviso("No hay pedidos pendientes de pago."); return; }
-        Pedido pedido = pedidos.get(indice);
-        int metodo = metodoPago.getSelectedIndex() == 0 ? 1 : 2;
-        double total = caja.registrarVenta(pedido.calcularTotal(), metodo);
-        if (total < 0) { aviso("No se pudo registrar el pago. Revisa el total del pedido."); return; }
-        facturas.add(new Factura(pedido, metodo, caja.getPedidosAtendidos(), total));
-        for (Producto p : pedido.getItems()) ventas.registrar(p.getNombre(), p.getCantidad());
-        Mesa mesa = pedido.getCliente().getMesa();
-        if (mesa != null) local.liberarMesa(mesaNumeroFila(mesa.getNumero()), mesaNumeroColumna(mesa.getNumero()));
-        pedidos.remove(indice);
-        clientes.remove(pedido.getCliente());
-        actualizarEstado("Pago registrado · $" + String.format("%.0f", total));
-        refrescarPedidosPendientes(); refrescarMesas();
-        if (reporte != null) actualizarReporteCaja();
-        guardarEstado();
-        JOptionPane.showMessageDialog(this, "Pago registrado correctamente.\nTotal cobrado: $" + String.format("%.0f", total), "Cobro exitoso", JOptionPane.INFORMATION_MESSAGE);
+        double total=servicio.cobrarPedido(selectorCobro.getSelectedIndex(),metodoPago.getSelectedIndex()==0?1:2);
+        if(total<0){aviso("No se pudo registrar el pago. Revisa el total del pedido.");return;}
+        actualizarEstado("Pago registrado · $"+String.format("%.0f",total));refrescarPedidosPendientes();refrescarMesas();
+        if(reporte!=null)actualizarReporteCaja();guardarEstado();
+        JOptionPane.showMessageDialog(this,"Pago registrado correctamente.\nTotal cobrado: $"+String.format("%.0f",total),"Cobro exitoso",JOptionPane.INFORMATION_MESSAGE);
     }
 
     private JPanel crearPanelReportes() {
@@ -516,96 +386,55 @@ public class InterfazRestaurante extends JFrame {
         return root;
     }
 
-    private void actualizarReporteCaja() {
-        if (reporte != null) reporte.setText("CIERRE DE CAJA\n==============================\n" + caja.resumen());
-    }
+    private void actualizarReporteCaja() { if(reporte!=null)reporte.setText("CIERRE DE CAJA\n==============================\n"+servicio.getResumenCaja()); }
 
     private void mostrarFacturas() {
-        if (facturas.isEmpty()) { reporte.setText("Aún no se han registrado facturas."); return; }
-        StringBuilder sb = new StringBuilder("FACTURAS\n==============================\n\n");
-        for (Factura f : facturas) {
-            sb.append("Factura #").append(f.getNumeroFactura()).append("\n")
-                    .append(f.getPedido().getCliente().getNombre()).append(" · Mesa ")
-                    .append(f.getPedido().getCliente().getMesa() == null ? "—" : f.getPedido().getCliente().getMesa().getNumero()).append("\n");
-            for (Producto p : f.getPedido().getItems()) sb.append("  ").append(p.getCantidad()).append(" x ").append(p.getNombre()).append(" — $").append(p.CalcularTotal()).append("\n");
-            sb.append("Pago: ").append(f.getMetodo()).append("\nTotal: $").append(String.format("%.0f", f.getTotal())).append("\n\n");
-        }
+        List<Factura> facturas=servicio.getFacturas();if(facturas.isEmpty()){reporte.setText("Aún no se han registrado facturas.");return;}
+        StringBuilder sb=new StringBuilder("FACTURAS\n==============================\n\n");
+        for(Factura f:facturas){sb.append("Factura #").append(f.getNumeroFactura()).append("\n").append(f.getPedido().getCliente().getNombre()).append(" · Mesa ")
+            .append(f.getPedido().getCliente().getMesa()==null?"—":f.getPedido().getCliente().getMesa().getNumero()).append("\n");
+            for(Producto p:f.getPedido().getItems())sb.append("  ").append(p.getCantidad()).append(" x ").append(p.getNombre()).append(" — $").append(p.CalcularTotal()).append("\n");
+            sb.append("Pago: ").append(f.getMetodo()).append("\nTotal: $").append(String.format("%.0f",f.getTotal())).append("\n\n");}
         reporte.setText(sb.toString());
     }
 
     private void mostrarVentas() {
-        StringBuilder sb = new StringBuilder("PRODUCTOS MÁS VENDIDOS\n==============================\n\n");
-        List<java.util.Map.Entry<String, Integer>> lista = ventas.masVendidos();
-        if (lista.isEmpty()) sb.append("Aún no se han vendido productos.");
-        else for (java.util.Map.Entry<String, Integer> e : lista) sb.append(e.getKey()).append("  ·  ").append(e.getValue()).append(" unidades\n");
+        StringBuilder sb=new StringBuilder("PRODUCTOS MÁS VENDIDOS\n==============================\n\n");
+        List<java.util.Map.Entry<String,Integer>> lista=servicio.getMasVendidos();
+        if(lista.isEmpty())sb.append("Aún no se han vendido productos.");else for(java.util.Map.Entry<String,Integer> e:lista)sb.append(e.getKey()).append("  ·  ").append(e.getValue()).append(" unidades\n");
         reporte.setText(sb.toString());
     }
 
     private void refrescarPedidosPendientes() {
-        if (pedidosPendientes != null) {
-            StringBuilder sb = new StringBuilder();
-            if (pedidos.isEmpty()) sb.append("No hay pedidos pendientes.\n");
-            for (int i = 0; i < pedidos.size(); i++) {
-                Pedido p = pedidos.get(i);
-                sb.append("Pedido ").append(i + 1).append("\n")
-                        .append(p.getCliente().getNombre()).append(" · Mesa ").append(p.getCliente().getMesa().getNumero()).append("\n")
-                        .append("Total: $").append(p.calcularTotal()).append("\n\n");
-            }
-            pedidosPendientes.setText(sb.toString());
-        }
-        if (selectorCobro != null) {
-            selectorCobro.removeAllItems();
-            for (int i = 0; i < pedidos.size(); i++) {
-                Pedido p = pedidos.get(i);
-                selectorCobro.addItem("Pedido " + (i + 1) + " · " + p.getCliente().getNombre() + " · Mesa " + p.getCliente().getMesa().getNumero() + " · $" + p.calcularTotal());
-            }
-        }
+        List<Pedido> pedidos=servicio.getPedidos();
+        if(pedidosPendientes!=null){StringBuilder sb=new StringBuilder();if(pedidos.isEmpty())sb.append("No hay pedidos pendientes.\n");
+            for(int i=0;i<pedidos.size();i++){Pedido p=pedidos.get(i);sb.append("Pedido ").append(i+1).append("\n").append(p.getCliente().getNombre()).append(" · Mesa ").append(p.getCliente().getMesa().getNumero()).append("\n").append("Total: $").append(p.calcularTotal()).append("\n\n");}
+            pedidosPendientes.setText(sb.toString());}
+        if(selectorCobro!=null){selectorCobro.removeAllItems();for(int i=0;i<pedidos.size();i++){Pedido p=pedidos.get(i);
+            selectorCobro.addItem("Pedido "+(i+1)+" · "+p.getCliente().getNombre()+" · Mesa "+p.getCliente().getMesa().getNumero()+" · $"+p.calcularTotal());}}
     }
 
     private void refrescarSelectorMesas() {
-        if (mesaCliente == null) return;
-        mesaCliente.removeAllItems();
-        for (int f = 1; f <= local.getFilas(); f++) for (int c = 1; c <= local.getColumnas(); c++) {
-            Mesa m = local.getMesa(f, c);
-            if ("L".equals(m.getEstado())) mesaCliente.addItem("Mesa " + m.getNumero());
-        }
+        if(mesaCliente==null)return;mesaCliente.removeAllItems();
+        for(int f=1;f<=servicio.getFilas();f++)for(int c=1;c<=servicio.getColumnas();c++){Mesa m=servicio.getMesa(f,c);if("L".equals(m.getEstado()))mesaCliente.addItem("Mesa "+m.getNumero());}
     }
 
     private void refrescarSelectorProductos() {
-        if (selectorProducto == null) return;
-        Producto seleccionado = (Producto) selectorProducto.getSelectedItem();
-        selectorProducto.removeAllItems();
-        for (Producto p : productos) if (p.getCantidad() > 0) selectorProducto.addItem(p);
-        if (seleccionado != null) selectorProducto.setSelectedItem(seleccionado);
-        selectorProducto.setRenderer((list, value, index, isSelected, cellHasFocus) -> {
-            JLabel label = new JLabel(value == null ? "" : value.getNombre() + "  ·  $" + value.getPrecio() + "  ·  " + value.getCantidad() + " disp.");
-            label.setOpaque(true);
-            label.setBackground(isSelected ? VERDE_CLARO : Color.WHITE);
-            label.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
-            return label;
-        });
+        if(selectorProducto==null)return;Producto seleccionado=(Producto)selectorProducto.getSelectedItem();selectorProducto.removeAllItems();
+        for(Producto p:servicio.getProductos())if(p.getCantidad()>0)selectorProducto.addItem(p);if(seleccionado!=null)selectorProducto.setSelectedItem(seleccionado);
+        selectorProducto.setRenderer((list,value,index,isSelected,cellHasFocus)->{JLabel label=new JLabel(value==null?"":value.getNombre()+"  ·  $"+value.getPrecio()+"  ·  "+value.getCantidad()+" disp.");
+            label.setOpaque(true);label.setBackground(isSelected?VERDE_CLARO:Color.WHITE);label.setBorder(BorderFactory.createEmptyBorder(4,6,4,6));return label;});
     }
 
     private Mesa buscarMesa(int numero) {
-        for (int f = 1; f <= local.getFilas(); f++) for (int c = 1; c <= local.getColumnas(); c++) if (local.getMesa(f, c).getNumero() == numero) return local.getMesa(f, c);
+        for(int f=1;f<=servicio.getFilas();f++)for(int c=1;c<=servicio.getColumnas();c++)if(servicio.getMesa(f,c).getNumero()==numero)return servicio.getMesa(f,c);
         return null;
     }
-    private int mesaNumeroFila(int numero) { return (numero - 1) / local.getColumnas() + 1; }
-    private int mesaNumeroColumna(int numero) { return (numero - 1) % local.getColumnas() + 1; }
+    private int mesaNumeroFila(int numero) { return (numero - 1) / servicio.getColumnas() + 1; }
+    private int mesaNumeroColumna(int numero) { return (numero - 1) % servicio.getColumnas() + 1; }
 
     private boolean guardarEstado() {
-        try {
-            Archivos.guardar(new DatosRestaurante(
-                    productos.toArray(new Producto[0]),
-                    clientes.toArray(new Cliente[0]),
-                    pedidos.toArray(new Pedido[0]),
-                    facturas.toArray(new Factura[0]),
-                    local, caja, ventas, clienteActual, pedidoActual));
-            return true;
-        } catch (IOException e) {
-            aviso("No se pudieron guardar los datos: " + e.getMessage());
-            return false;
-        }
+        try{servicio.guardar();return true;}catch(IOException e){aviso("No se pudieron guardar los datos: "+e.getMessage());return false;}
     }
 
     private JPanel panelBase(java.awt.LayoutManager layout) {
