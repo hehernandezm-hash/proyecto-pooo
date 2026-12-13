@@ -23,6 +23,8 @@ public class Main{
         Factura[] ListaFacturas = new Factura[0];
         //Caja del restaurante 
         var caja = new Caja();
+        //Conteo de ventas por producto (HashMap + lambda)
+        Ventas ventas = new Ventas();
 
         while (control1 != 0){
 
@@ -49,6 +51,7 @@ public class Main{
                     System.out.println("4. Cobrar Caja");
                     System.out.println("5. Resumen del dia");
                     System.out.println("6. Ver facturas");
+                    System.out.println("7. Productos mas vendidos");
                     System.out.println("0. Salir");
                     control2 = scn.nextInt();
                     scn.nextLine();
@@ -270,7 +273,10 @@ public class Main{
 
                             //Crea la factura
                             ListaFacturas = agregar(ListaFacturas, new Factura(ListaPedidos[numeroPedido], metodo, caja.getPedidosAtendidos(),total));
-
+                            //Registra las ventas por producto
+                            for (Producto p : ListaPedidos[numeroPedido].getItems()) {
+                                ventas.registrar(p.getNombre(), p.getCantidad());
+                            }
                             //Desocupa la mesa
                             ListaPedidos[numeroPedido].getCliente().getMesa().desocupar();
                             //Borra el cliente de la lista
@@ -294,8 +300,12 @@ public class Main{
                             }
                             for (Factura f : ListaFacturas)
                                 f.MostrarFactura();
-                            break;
-                        }
+                            break;}
+                        // productos mas vendidos
+                        case 7: {
+                            System.out.println("|Productos mas vendidos|");
+                            ventas.mostrar();
+                            break;}    
                         default:
                             System.out.println("Opcion invalida \n");
                             break;
