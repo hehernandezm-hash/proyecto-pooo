@@ -469,7 +469,11 @@ public class Main{
                             
 
                             //Agrega los productos pedidos
-                            ListaPedidos[ListaPedidos.length-1].agregarDesdeMenu(ListaProductos,opcion,cantidad);
+                            try {
+                                ListaPedidos[ListaPedidos.length-1].agregarDesdeMenu(ListaProductos, opcion, cantidad);
+                            } catch (PedidoException e) {
+                                System.out.println(e.getMessage());
+                            }
                             
                             
                             boolean control8 = true;

@@ -408,7 +408,12 @@ public class InterfazRestaurante extends JFrame {
         Producto[] menu = productos.toArray(new Producto[0]);
         int indice = productos.indexOf(elegido);
         int cantidad = (Integer) cantidadPedido.getValue();
-        if (!pedidoActual.agregarDesdeMenu(menu, indice + 1, cantidad)) { aviso("No hay existencias suficientes para esa cantidad."); return; }
+        try {
+            pedidoActual.agregarDesdeMenu(menu, indice + 1, cantidad);
+        } catch (PedidoException ex) {
+            avisoError(ex.getMessage());
+            return;
+        }
         refrescarProductos(); refrescarSelectorProductos(); actualizarDetallePedido();
         guardarEstado();
     }
@@ -644,6 +649,7 @@ public class InterfazRestaurante extends JFrame {
 
     private void actualizarEstado(String texto) { etiquetaEstado.setText(texto); }
     private void aviso(String texto) { JOptionPane.showMessageDialog(this, texto, "Ricos BBQ", JOptionPane.INFORMATION_MESSAGE); }
+    private void avisoError(String texto) { JOptionPane.showMessageDialog(this, texto, "No se pudo completar la operación", JOptionPane.ERROR_MESSAGE); }
 
     public static void main(String[] args) {
         javax.swing.SwingUtilities.invokeLater(() -> {

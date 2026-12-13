@@ -21,40 +21,38 @@ public class Pedido implements Serializable, Facturable {
   public boolean getfinalizado() { return finalizado; }
   
 //aqui hice un metodo para poder escoger los productos dentro de las opciones del menu
-  public boolean agregarDesdeMenu(Producto[] menu, int opcion, int cantidad) {
+  public boolean agregarDesdeMenu(Producto[] menu, int opcion, int cantidad) throws PedidoException {
     if (finalizado) {
-        System.out.println("El pedido ya está finalizado, no se pueden agregar productos.");
-        return false;
-      }
-    if (opcion < 1 || opcion > menu.length) {
-        System.out.println("Opción no válida");
-        return false;
-      }
+        throw new PedidoException("El pedido ya está finalizado y no admite más productos.");
+    }
+    if (menu == null || opcion < 1 || opcion > menu.length) {
+        throw new PedidoException("La opción de producto no es válida.");
+    }
     if (cantidad < 1) {
-        System.out.println("La cantidad debe ser al menos 1");
-        return false;
-        }
-    
-    Producto elegido = menu[opcion - 1];
+        throw new PedidoException("La cantidad debe ser al menos 1.");
+    }
 
-    if (elegido.getCantidad() < cantidad){
-        System.out.println("La cantidad ingresada es mayor a la que tenemos en el inventario");
-        return false;
+    Producto elegido = menu[opcion - 1];
+    if (elegido == null) {
+        throw new PedidoException("El producto seleccionado no está disponible.");
+    }
+    if (elegido.getCantidad() < cantidad) {
+        throw new PedidoException("No hay existencias suficientes. Disponibles: " + elegido.getCantidad() + ".");
     }
 
     elegido.RestarCantidad(cantidad);
-    // por si se pide el mismo ya solo se suma la cantidad
-      for (Producto item : items) {
-        
-           if (item.getNombre().equals(elegido.getNombre())){
-               item.SumarCantidad(cantidad);
-               return true;
-            }
+    // Si se pide el mismo producto otra vez, se acumula en la línea existente.
+    for (Producto item : items) {
+        if (item.getNombre().equals(elegido.getNombre())) {
+            item.SumarCantidad(cantidad);
+            return true;
         }
-    
+    }
+
     items = java.util.Arrays.copyOf(items, items.length + 1);
     items[items.length - 1] = elegido.copiar(cantidad);
-        return true;}
+    return true;
+}
     
     
     public void ProductosEscogidos(){
