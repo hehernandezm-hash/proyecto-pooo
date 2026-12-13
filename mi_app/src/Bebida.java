@@ -1,6 +1,9 @@
 package src;
 
-public class Bebida extends Producto {
+import java.io.Serializable;
+
+public class Bebida extends Producto implements Serializable {
+    private static final long serialVersionUID = 1L;
     private boolean alcoholica;
 
     public Bebida(String nombre, int precio, int cantidad, boolean alcoholica) {

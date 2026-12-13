@@ -1,7 +1,10 @@
 package src;
 
+import java.io.Serializable;
+
 // Atributos
-public class Pedido {
+public class Pedido implements Serializable {
+    private static final long serialVersionUID = 1L;
   private Cliente cliente; // Lo estoy relacionando directamente con la clase cliente
   private Producto[] items; //Lista de productos para comprar
   private boolean finalizado; // si el pedido esta finalizado o esta en curso

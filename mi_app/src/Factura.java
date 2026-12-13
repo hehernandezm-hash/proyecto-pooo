@@ -1,6 +1,9 @@
 package src;
 
-public class Factura {
+import java.io.Serializable;
+
+public class Factura implements Serializable {
+    private static final long serialVersionUID = 1L;
     private String metodo;
     private Pedido pedido;
     private int numeroFactura;

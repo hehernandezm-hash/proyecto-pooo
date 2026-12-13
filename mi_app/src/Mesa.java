@@ -1,11 +1,14 @@
 
 package src;
 
+import java.io.Serializable;
+
 /**
  *
  * @author PC
  */
-public class Mesa {
+public class Mesa implements Serializable {
+    private static final long serialVersionUID = 1L;
     //atributos
     private int numero;
     private boolean ocupada;

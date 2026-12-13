@@ -1,28 +1,29 @@
 package src;
-import java.util.Scanner; 
+import java.util.Scanner;
+import java.io.IOException; 
 
 //Menu de opciones
 public class Main{
     static void main(String[] args){
+        DatosRestaurante datos;
+        try {
+            datos = Archivos.cargar();
+            System.out.println("Datos del restaurante cargados.");
+        } catch (IOException | ClassNotFoundException e) {
+            System.out.println("No se pudieron cargar los datos: " + e.getMessage());
+            System.out.println("Cierre el programa y revise datos/restaurante.dat antes de continuar.");
+            return;
+        }
+
         Scanner scn = new Scanner (System.in);
         int control1 = -1; //Controlador del primer bucle
-        
-        //Lista de productos
-        Producto[] ListaProductos = new Producto[0];
 
-        //Local con la cuadrícula de mesas (2 filas x 5 columnas = 10 mesas)
-        LocalRestaurante local = new LocalRestaurante(2, 5);
-
-        //Lista de clientes
-        Cliente[] ListaClientes = new Cliente[0];
-
-        //Lista de pedidos
-        Pedido[] ListaPedidos = new Pedido[0];
-
-        //Lista de facturas
-        Factura[] ListaFacturas = new Factura[0];
-        //Caja del restaurante 
-        var caja = new Caja();
+        Producto[] ListaProductos = datos.getProductos();
+        LocalRestaurante local = datos.getLocal();
+        Cliente[] ListaClientes = datos.getClientes();
+        Pedido[] ListaPedidos = datos.getPedidos();
+        Factura[] ListaFacturas = datos.getFacturas();
+        Caja caja = datos.getCaja();
 
         while (control1 != 0){
 
@@ -446,7 +447,14 @@ public class Main{
                     break;
                     }
                 }
-                
+
+            try {
+                Archivos.guardar(new DatosRestaurante(
+                        ListaProductos, ListaClientes, ListaPedidos,
+                        ListaFacturas, local, caja));
+            } catch (IOException e) {
+                System.out.println("No se pudieron guardar los datos: " + e.getMessage());
+            }
             }
             
         }
